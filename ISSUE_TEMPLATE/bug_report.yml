@@ -1,0 +1,46 @@
+name: "🐛 Bug Report"
+description: "File a technical bug report for SYNTRA OS daemons or desktop components"
+title: "[BUG]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: "Thank you for reporting an issue! Please verify your issue is not already documented in the master blueprint."
+  - type: dropdown
+    id: component
+    attributes:
+      label: Subsystem / Component
+      description: Which part of SYNTRA OS has the issue?
+      options:
+        - "sysfit (Hardware Intelligence)"
+        - "syspulse (Telemetry / Task Monitor)"
+        - "syspatch (Update Manager / Btrfs Snapshots)"
+        - "sysshift (Windows Data Migration)"
+        - "sysguard (TPM2 / Security)"
+        - "sysrevert (Boot Watchdog)"
+        - "sysmesh (Zero-Knowledge Sync)"
+        - "Syntra Prism Desktop (UI & Workspace)"
+        - "Syntra Files (File Manager)"
+        - "Syntra Term (Terminal)"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: Clear and concise description of what happened.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Exact steps to trigger the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: System Logs & dmesg
+      description: Relevant logs from `journalctl -u sysfitd` or `dmesg`.
+      render: shell

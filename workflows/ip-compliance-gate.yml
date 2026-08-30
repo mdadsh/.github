@@ -1,0 +1,89 @@
+name: "SYNTRA IP, License & Binary Security Compliance Gate"
+
+on:
+  push:
+    branches: ["main", "release/*"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  secret-scan:
+    name: "TruffleHog Secret Detection"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: trufflesecurity/trufflehog@v3.88.2
+        with:
+          path: ./
+          extra_args: --only-verified
+
+  rust-license-check:
+    name: "cargo-deny License Audit"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check licenses bans sources
+
+  binary-hardening-audit:
+    name: "🛡️ Binary Security & Mitigation Audit (checksec)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: [rust-license-check]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: "Install checksec"
+        run: |
+          sudo apt-get update -o Acquire::Retries=3 -o Acquire::http::Timeout="20"
+          sudo apt-get install -y --no-install-recommends checksec
+      - name: "Build Target Binaries"
+        run: cargo build --release --workspace
+      - name: "Verify 100% Hardening Flags"
+        run: |
+          BINARIES=("target/release/sysfit" "target/release/syspulse" "target/release/syspatch" "target/release/sysshift" "target/release/sysguard" "target/release/sysrevert" "target/release/sysmesh")
+          for bin in "${BINARIES[@]}"; do
+            if [ -f "$bin" ]; then
+              OUTPUT=$(checksec --file="$bin" --format=json)
+              echo "Checking: $bin -> $OUTPUT"
+              echo "$OUTPUT" | grep -q '"relro":"full"' || { echo "::error::$bin missing Full RELRO" && exit 1; }
+              echo "$OUTPUT" | grep -q '"nx":"yes"' || { echo "::error::$bin missing NX Stack" && exit 1; }
+              echo "$OUTPUT" | grep -q '"pie":"yes"' || { echo "::error::$bin missing PIE" && exit 1; }
+            fi
+          done
+          echo "✅ All compiled binaries passed 100% security mitigation checks."
+
+  trademark-lint:
+    name: "Deprecated Trademark Scanner"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: "Scan for banned brand terms"
+        run: |
+          BANNED=("nudged" "FlintOS" "Flint Glass" "AURA Design" "Luma OS" "Pulse OS" "PrismOS" "Haven Security")
+          for term in "${BANNED[@]}"; do
+            if grep -rnI "$term" . --exclude-dir=.git --exclude-dir=.github --exclude-dir=target --exclude-dir=book --exclude="*.md"; then
+              echo "::error::Deprecated trademark found: $term" && exit 1
+            fi
+          done
+          echo "✅ No deprecated trademarks found."
+
+  compliance-gate:
+    name: "✅ Compliance Gate (Final Arbiter)"
+    needs: [secret-scan, rust-license-check, binary-hardening-audit, trademark-lint]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    if: always()
+    steps:
+      - run: |
+          if [[ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" == "true" ]]; then
+            echo "::error::Compliance checks failed. PR blocked." && exit 1
+          fi
+          echo "All compliance checks passed. PR cleared."

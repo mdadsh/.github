@@ -1,0 +1,19 @@
+name: "💡 Feature Request"
+description: "Propose an architectural enhancement for SYNTRA OS"
+title: "[FEATURE]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Feature Proposal
+      description: What capability should SYNTRA OS add?
+    validations:
+      required: true
+  - type: textarea
+    id: value
+    attributes:
+      label: User Value & Windows Parity
+      description: How does this improve the experience for Windows switchers or Linux power users?
+    validations:
+      required: true
